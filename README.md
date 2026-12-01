@@ -54,6 +54,64 @@ define( 'OF_PAYPAL_WEBHOOK_ID_LIVE', '...' );
 2. In that same dashboard, add a webhook pointing at your site's `/wp-json/open-forms/v1/paypal` for the `CHECKOUT.ORDER.APPROVED` event, once per app, and paste each Webhook ID into the matching settings field.
 3. Unlike Stripe keys, PayPal credentials have no sandbox/live prefix the plugin can check automatically — double-check the mode toggle before saving credentials.
 
+## PayPal configuration
+
+Each form picks its payment gateway (Stripe, PayPal, or Manual) in the builder's Payment section. For PayPal, choose Sandbox or Live mode in the settings page (default: Sandbox). Credentials can also be set in `wp-config.php`, which overrides saved settings:
+
+```php
+define( 'OF_PAYPAL_MODE', 'sandbox' ); // or 'live'
+define( 'OF_PAYPAL_CLIENT_SANDBOX', '...' );
+define( 'OF_PAYPAL_SECRET_SANDBOX', '...' );
+define( 'OF_PAYPAL_WEBHOOK_ID_SANDBOX', '...' );
+define( 'OF_PAYPAL_CLIENT_LIVE', '...' );
+define( 'OF_PAYPAL_SECRET_LIVE', '...' );
+define( 'OF_PAYPAL_WEBHOOK_ID_LIVE', '...' );
+```
+
+1. Create a Sandbox app and a Live app at [developer.paypal.com](https://developer.paypal.com/dashboard/applications) to get a client ID and secret for each.
+2. In that same dashboard, add a webhook pointing at your site's `/wp-json/open-forms/v1/paypal` for the `CHECKOUT.ORDER.APPROVED` event, once per app, and paste each Webhook ID into the matching settings field.
+3. Unlike Stripe keys, PayPal credentials have no sandbox/live prefix the plugin can check automatically — double-check the mode toggle before saving credentials.
+
+## SMTP configuration
+
+By default, Open Forms uses WordPress's built-in `wp_mail()` function which sends via PHP's `mail()`. For reliable email delivery using an SMTP server, configure SMTP credentials in `wp-config.php`. This is the most reliable way to avoid emails ending up in spam.
+
+```php
+define( 'OF_SMTP_ENABLED', true );
+define( 'OF_SMTP_HOST', 'smtp.example.com' );
+define( 'OF_SMTP_PORT', 587 );                   // 587 (TLS) or 465 (SSL)
+define( 'OF_SMTP_ENCRYPTION', 'tls' );           // 'tls', 'ssl', or 'none'
+define( 'OF_SMTP_AUTH', true );                  // require authentication
+define( 'OF_SMTP_USER', 'your-email@example.com' );
+define( 'OF_SMTP_PASS', 'your-app-password' );
+define( 'OF_SMTP_FROM_EMAIL', 'noreply@example.com' );
+define( 'OF_SMTP_FROM_NAME', 'My Website' );
+```
+
+**Setup steps:**
+
+1. **Get SMTP credentials** from your email provider:
+   - **Gmail**: Use an [app password](https://support.google.com/accounts/answer/185833) (not your regular password)
+   - **SendGrid**: Create an API key (use `apikey` as username and the key as password)
+   - **Mailgun, AWS SES, Brevo**, etc.: Refer to their documentation for SMTP settings
+2. **Add constants to `wp-config.php`** (in the top-level folder of your WordPress installation, not in the plugin). See above for field descriptions.
+3. **Verify** (optional): Add this to a custom plugin or theme template to test:
+   ```php
+   $result = of_verify_smtp_config();
+   if ( ! $result['valid'] ) {
+       echo 'SMTP Error: ' . $result['error'];
+   }
+   ```
+
+**How it works:**
+
+- Configuration is loaded from `wp-config.php` constants first (highest priority), then falls back to database options (if set via settings UI).
+- Settings are automatically validated and normalized (e.g., port clamped to 1–65535, encryption lowercased).
+- SMTP is applied to all emails sent by Open Forms (confirmations, admin notifications, payment receipts).
+- If SMTP is disabled or incomplete, WordPress falls back to its default `wp_mail()` behavior.
+- If another plugin has already configured SMTP, Open Forms respects that and skips its own setup.
+- Debug logging: Enable `WP_DEBUG` in `wp-config.php` to log SMTP errors to `wp-content/debug.log`.
+
 ## Manual / external payment link (no API)
 
 For payment methods with no public API — invoicing tools, Chase payment links, wire transfer, checks — pick **Manual / external payment link** as the form's gateway. No credentials are configured here, because the plugin never calls an API for this option:
